@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<title>Always watching you</title>
+<style>
+  html,body{
+    height:100%;
+    margin:0;
+    background:#000;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+    color:#fff;
+  }
+  #container{
+    position:fixed;
+    inset:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:#000;
+  }
+
+  video{
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    transform: scaleX(1); /* mirrored later via css when needed */
+    display:block;
+  }
+
+  /* subtle semi-transparent overlay to mimic camera app feel */
+  .overlay {
+    position: absolute;
+    inset:0;
+    pointer-events:none;
+    background: linear-gradient(to top, rgba(0,0,0,0.12), rgba(0,0,0,0));
+  }
+
+  /* creepy bottom text */
+  .caption {
+    position: absolute;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 18px;
+    letter-spacing: 0.6px;
+    background: rgba(0,0,0,0.32);
+    padding: 8px 14px;
+    border-radius: 20px;
+    backdrop-filter: blur(4px);
+    box-shadow: 0 2px 10px rgba(0,0,0,0.6);
+    pointer-events:none;
+  }
+
+  /* very small top hint (hidden unless permission denied) */
+  .hint {
+    position: absolute;
+    top:18px;
+    left:50%;
+    transform:translateX(-50%);
+    font-size:12px;
+    background: rgba(0,0,0,0.28);
+    padding:6px 8px;
+    border-radius:12px;
+    opacity:0.0;
+    transition:opacity .25s;
+  }
+
+  .hint.visible { opacity:1.0; }
+
+  /* make sure page uses full-bleed on iOS */
+  @supports (padding: env(safe-area-inset-bottom)) {
+    .caption { bottom: calc(30px + env(safe-area-inset-bottom)); }
+  }
+</style>
+</head>
+<body>
+  <div id="container">
+    <video id="video" autoplay playsinline muted></video>
+    <div class="overlay"></div>
+    <div class="caption">Always watching you</div>
+    <div id="hint" class="hint">Tap allow to enable camera</div>
+  </div>
+
+<script>
+(async function() {
+  const video = document.getElementById('video');
+  const hint = document.getElementById('hint');
+
+  // small helper to detect if device likely has a front camera
+  function prefersFront() {
+    // no perfect detection; we'll request facingMode:user which is the standard
+    return true;
+  }
+
+  async function startCamera() {
+    try {
+      const constraints = {
+        audio: false,
+        video: {
+          facingMode: { ideal: "user" } // user = front camera
+        }
+      };
+
+      // request stream
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+
+      // attach stream to video element
+      video.srcObject = stream;
+
+      // mirror the video to look like a selfie camera (feel of "front camera")
+      // Note: many phone webcam feeds are not mirrored by default; mirroring increases "phone camera" realism
+      video.style.transform = 'scaleX(-1)';
+
+      // hide hint if visible
+      hint.classList.remove('visible');
+
+      // keep the page full-screen feeling; we won't force browser fullscreen (some browsers block it),
+      // but we style the video to cover the viewport.
+    } catch (err) {
+      console.error('camera error', err);
+      // show a small visible hint so user knows permission is needed
+      hint.textContent = 'Camera blocked or not supported. Please allow camera access.';
+      hint.classList.add('visible');
+      // optionally show a fallback static image if you'd like
+    }
+  }
+
+  // request camera right away on load
+  // wrap in small timeout to allow mobile browsers to be ready
+  setTimeout(() => {
+    startCamera();
+  }, 150);
+
+  // optional: attempt to resume camera if page becomes visible again (user switched apps)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      // try to restart camera if not running
+      if (!video.srcObject) {
+        startCamera();
+      }
+    }
+  });
+
+})();
+</script>
+</body>
+</html>
